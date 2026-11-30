@@ -1,0 +1,49 @@
+# Entorno local: PostgreSQL + simulador del RVP + 3 instancias del servicio detrás de un balanceador sin afinidad.
+# Secretos en .env (copiar .env.example). Uso: ./mvnw -DskipTests package && docker compose up -d --build
+x-soat: &soat
+  build: .
+  env_file: .env
+  environment:
+    SOAT_DB_URL: jdbc:postgresql://db:5432/soat
+    RVP_URL: http://rvp-sim:8090
+  depends_on:
+    db:
+      condition: service_healthy
+    rvp-sim:
+      condition: service_started
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: soat
+      POSTGRES_USER: soat
+      POSTGRES_PASSWORD: ${SOAT_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U soat -d soat"]
+      interval: 2s
+      retries: 30
+
+  rvp-sim:
+    build: .
+    env_file: .env
+    environment:
+      JAVA_OPTS: -Dloader.main=co.vialtra.rvpsim.RvpSimuladorApplication
+    ports:
+      - "8090:8090"
+
+  soat1:
+    <<: *soat
+  soat2:
+    <<: *soat
+  soat3:
+    <<: *soat
+
+  lb:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [soat1, soat2, soat3]
+    ports:
+      - "${SOAT_PUERTO:-8088}:80"

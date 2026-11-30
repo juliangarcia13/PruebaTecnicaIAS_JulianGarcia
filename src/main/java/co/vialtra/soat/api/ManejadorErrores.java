@@ -11,7 +11,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
 
@@ -56,6 +58,16 @@ public class ManejadorErrores {
     @ExceptionHandler(Excepciones.ConflictoIdempotencia.class)
     ResponseEntity<ErrorRespuesta> idempotencia(Excepciones.ConflictoIdempotencia e) {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, "IDEMPOTENCY_KEY_REUTILIZADA", e.getMessage());
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ErrorRespuesta> sinRuta(NoResourceFoundException e) {
+        return error(HttpStatus.NOT_FOUND, "RECURSO_NO_ENCONTRADO", "Ruta no encontrada");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ErrorRespuesta> metodo(HttpRequestMethodNotSupportedException e) {
+        return error(HttpStatus.METHOD_NOT_ALLOWED, "METODO_NO_PERMITIDO", "Método no permitido");
     }
 
     @ExceptionHandler(Exception.class)

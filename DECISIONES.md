@@ -1,14 +1,14 @@
 # Registro de decisiones — DS-BE-20261119-d2gb
-Inicio: 10:21 · Fin de la Parte 1: 10:54 · Fin: 11:27
+Inicio: 10:21 · Fin de la Parte 1: 11:32 · Fin: 11:57
 
 ## Supuestos
 
 | # | Supuesto | Por qué lo asumí | Qué cambiaría si es falso |
 |---|---|---|---|
-| S-01 | La fecha de expedición es la fecha en `America/Bogota` del momento en que el servicio recibe la solicitud | Glosario 4.3; el servidor puede estar en UTC (a las 19:00–23:59 de Colombia ya es el día siguiente en UTC) | Nada en el diseño: `Clock` inyectado con zona configurable |
-| S-02 | La cotización aplica **solo** las reglas de 4.3 (datos locales); no informa si hay SOAT de otra aseguradora | 4.3 no incluye ese caso como rechazo, y consultarlo en línea causó el incidente | Habría que cruzar contra el RVP por lotes o en la expedición (ver D-07) |
-| S-03 | `422 SUPERPOSICION_VIGENCIA` al registrar → `REVISION_MANUAL` | 4.3 solo define REVISION_MANUAL para DATOS_INVALIDOS y plazo vencido, pero este caso (HQN215) tampoco se resuelve reintentando: requiere una persona | Nuevo estado o anulación automática + reembolso |
-| S-04 | Si ninguna tarifa aplica (EVL118 sin cilindraje; año sin tarifa publicada) se rechaza con el nuevo motivo `TARIFA_NO_ENCONTRADA` | Cobrar una prima inventada (p. ej. cilindraje = 0) es peor que rechazar con motivo claro; el valor del SOAT lo fija la regulación | Agregar filas de tarifa para eléctricos o una regla de equivalencia; el código no cambia |
+| S-01 | La fecha de expedición es la fecha local de Colombia (`America/Bogota`) del momento en que el servicio recibe la solicitud | Glosario 4.3; el servidor puede estar en UTC (a las 19:00–23:59 de Colombia ya es el día siguiente en UTC) | Nada en el diseño: `Clock` inyectado con zona configurable |
+| S-02 | La cotización aplica **únicamente** las reglas de 4.3 (datos locales); no informa si hay SOAT de otra aseguradora | 4.3 no incluye ese caso como rechazo, y consultarlo en línea causó el incidente | Habría que cruzar contra el RVP por lotes o en la expedición (ver D-07) |
+| S-03 | `422 SUPERPOSICION_VIGENCIA` al registrar → `REVISION_MANUAL` | 4.3 solo define REVISION_MANUAL para DATOS_INVALIDOS y plazo vencido, pero este caso (HQN215) tampoco se resuelve reintentando: requiere una persona que lo pueda validar manualmente | Nuevo estado o anulación automática + reembolso |
+| S-04 | Si ninguna tarifa aplica, se rechaza con el nuevo motivo `TARIFA_NO_ENCONTRADA`. Pasa en dos casos: el vehículo no cuenta con cilindraje (EVL118, eléctrico) o la fecha de inicio cae en un año sin tarifa publicada (p. ej. 2028) | Cobrar una prima inventada (ej.: cilindraje = 0) es peor que rechazar con motivo claro; el valor del SOAT lo fija la regulación | Agregar filas de tarifa para eléctricos o una regla de equivalencia. |
 | S-05 | Inicio el 29 de febrero → fin el 28 de febrero del año siguiente | "Inicio + 1 año − 1 día": el aniversario del 29/02 en año no bisiesto se toma como 01/03 | Cambiar `ReglasSoat.finVigencia` (tiene prueba) |
 | S-06 | Orden de validación: MATRICULA_CANCELADA → SOAT_VIGENTE → FECHA_INICIO_INVALIDA → TARIFA_NO_ENCONTRADA | Del motivo más definitivo al más corregible por el canal | Reordenar en `ReglasSoat` |
 | S-07 | Un SOAT cuyo `fin_vigencia` es hoy sigue vigente: el nuevo empieza mañana | Glosario: vigente si `fin_vigencia >= fecha de expedición` | — |
@@ -27,7 +27,7 @@ Inicio: 10:21 · Fin de la Parte 1: 10:54 · Fin: 11:27
 
 ## Decisiones
 
-### D-01 Java 21 + Spring Boot 3.3
+### D-01 Se optó por utilizar las siguientes tecnologías: Java 21 + Spring Boot 3.3
 - **Tema:** stack
 - **Contexto:** lenguaje libre; tengo que defenderlo sin IA; Windows con JDK 21 y Docker.
 - **Alternativas consideradas:** Node/NestJS (rápido de escribir, pero `pg`/ORM menos explícitos en transacciones y bloqueos); .NET 8 (muy capaz, menos dominio propio); Quarkus (arranque rápido, menos familiar).

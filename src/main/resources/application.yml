@@ -1,0 +1,59 @@
+# Todos los secretos se leen de variables de entorno (sin valores por defecto: si faltan, el servicio no arranca).
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: soat-service
+  datasource:
+    url: ${SOAT_DB_URL:jdbc:postgresql://localhost:5432/soat}
+    username: ${SOAT_DB_USER:soat}
+    password: ${SOAT_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${SOAT_DB_POOL:15}
+      connection-timeout: 2000
+  jackson:
+    default-property-inclusion: always
+    deserialization:
+      fail-on-unknown-properties: false
+  mvc:
+    problemdetails:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+soat:
+  zona-horaria: America/Bogota
+  # Solo para pruebas y demos: fija la fecha/hora "actual" (ISO-8601 con zona). Vacío = reloj del sistema.
+  reloj-fijo: ${SOAT_RELOJ_FIJO:}
+  # canal=token separados por coma, p. ej. app=xxx,web=yyy,estaciones=zzz,portal=www
+  tokens-canal: ${SOAT_TOKENS_CANAL}
+  # 32 bytes en Base64 (AES-256-GCM para documento y celular)
+  clave-cifrado: ${SOAT_CLAVE_CIFRADO}
+  # Base64, clave HMAC para el hash de idempotencia
+  clave-hmac: ${SOAT_CLAVE_HMAC}
+  semilla:
+    habilitada: ${SOAT_SEMILLA:true}
+
+rvp:
+  url: ${RVP_URL:http://localhost:8090}
+  client-id: ${RVP_CLIENT_ID}
+  client-secret: ${RVP_CLIENT_SECRET}
+  codigo-aseguradora: VIA01
+  # Margen bajo el límite contractual de 4/s (ver D-09)
+  limite-por-segundo: ${RVP_LIMITE_POR_SEGUNDO:3}
+  timeout-conexion-ms: 2000
+  # El RVP tiene p99 de 8 s; el registro es asíncrono, así que se puede esperar más que el corte de 4 s del canal
+  timeout-lectura-ms: 10000
+  registro:
+    habilitado: ${RVP_REGISTRO_HABILITADO:true}
+    intervalo-ms: 250
+    lote: 3
+    plazo: PT24H
+    backoff-base: PT2S
+    backoff-max: PT5M

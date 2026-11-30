@@ -76,6 +76,15 @@
     <build>
         <plugins>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- En Windows, si %TEMP% es una ruta corta (ADMINI~1), Java no puede crear el socket Unix
+                         interno de los selectores NIO (Tomcat). Se usa target/ como directorio. Inofensivo en Linux. -->
+                    <argLine>-Djdk.net.unixdomain.tmpdir=${project.build.directory} -XX:+EnableDynamicAgentLoading</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>

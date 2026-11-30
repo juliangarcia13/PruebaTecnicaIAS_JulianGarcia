@@ -1,0 +1,19 @@
+# Valores SOLO de prueba (no son secretos reales). En ejecución real llegan por variables de entorno.
+soat:
+  reloj-fijo: "2026-11-30T09:00:00-05:00"
+  tokens-canal: "app=token-prueba-app-0001,portal=token-prueba-portal-0001"
+  clave-cifrado: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+  clave-hmac: "aG1hYy1wcnVlYmEtaG1hYy1wcnVlYmEtaG1hYy1wcnVlYmE="
+  semilla:
+    habilitada: true
+
+spring:
+  datasource:
+    password: postgres
+
+rvp:
+  url: http://localhost:1
+  client-id: VIA01-prueba
+  client-secret: secreto-prueba
+  registro:
+    habilitado: false

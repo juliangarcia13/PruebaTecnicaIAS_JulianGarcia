@@ -1,0 +1,24 @@
+server:
+  port: ${PORT:8090}
+
+rvpsim:
+  client-id: ${RVP_CLIENT_ID:VIA01-local}
+  client-secret: ${RVP_CLIENT_SECRET:secreto-local-del-simulador}
+  token-expira-en-seg: 900
+  # Límite contractual: 4 solicitudes por segundo por aseguradora (ventana deslizante de 1 s)
+  limite-por-segundo: ${RVPSIM_LIMITE:4}
+  # Latencia observada: p50 ~450 ms, p99 ~8 s
+  latencia-min-ms: ${RVPSIM_LAT_MIN:250}
+  latencia-max-ms: ${RVPSIM_LAT_MAX:650}
+  probabilidad-lenta: ${RVPSIM_P_LENTA:0.01}
+  latencia-lenta-ms: ${RVPSIM_LAT_LENTA:8000}
+  # 503 antes de procesar y 503 DESPUÉS de dejar la póliza registrada (el caso incierto)
+  probabilidad-503: ${RVPSIM_P_503:0.03}
+  probabilidad-503-tras-registrar: ${RVPSIM_P_503_TRAS:0.02}
+  polizas-existentes:
+    - codigo-aseguradora: PAC02
+      numero-poliza: PA26000877120
+      placa: HQN215
+      clase-vehiculo: AUTOMOVIL
+      inicio-vigencia: 2026-02-15
+      fin-vigencia: 2027-02-14

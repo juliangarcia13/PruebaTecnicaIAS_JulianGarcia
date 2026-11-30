@@ -210,9 +210,10 @@ Inicio: 10:21 · Fin de la Parte 1: 11:32 · Fin: 11:57
 ### D-21 Solo los campos del contrato hacia el RVP
 - **Tema:** seguridad · diseño
 - **Contexto:** "al RVP solo se envían los campos de su contrato".
-- **Alternativas consideradas:** reutilizar la entidad o un `Map` (riesgo de enviar campos de más).
+- **Alternativas consideradas:** reutilizar la entidad `SoatRegistro` o un `Map` (cualquier campo nuevo de la entidad se enviaría sin que nadie lo note); serializar la entidad con `@JsonIgnore`/`@JsonView` (lista negra: un campo nuevo se filtra por defecto); MapStruct (dependencia extra y de todas formas hay que definir el tipo destino).
 - **Decisión:** record `SolicitudRegistroRvp` con exactamente los 9 campos y formato de fecha fijado con `@JsonFormat`.
-- **Por qué:** el tipo hace imposible enviar nombre, celular o correo; la prueba de contrato verifica el conjunto exacto de campos. (La prueba encontró que, sin `@JsonFormat`, las fechas podían salir como arreglo según la configuración de Jackson.)
+- **Por qué:** es una lista blanca: el tipo hace imposible enviar nombre, celular o correo, y la prueba de contrato verifica el conjunto exacto de campos. (La prueba encontró que, sin `@JsonFormat`, las fechas podían salir como arreglo según la configuración de Jackson.)
+- **Consecuencias y trade-offs:** un mapeo más que mantener a mano en `RegistradorRvp.procesar`; si el contrato del RVP cambia, hay que actualizar el record y la prueba de contrato (es lo deseado: el cambio queda explícito).
 - **Dónde se ve:** `SolicitudRegistroRvp`, `ContratoRvpTest.solicitud_de_registro_cumple_el_contrato`.
 
 ### D-22 Tarifas en caché en memoria
@@ -230,6 +231,7 @@ Inicio: 10:21 · Fin de la Parte 1: 11:32 · Fin: 11:57
 - **Alternativas consideradas:** `double` (errores de representación); `BigDecimal` (correcto, pero más verboso para enteros).
 - **Decisión:** `contribucion = (prima + 1) / 2`; `total = ((suma + 50) / 100) * 100`.
 - **Por qué:** exacto y fácil de razonar; pruebas con 825.950 → 826.000 y 825.949 → 825.900.
+- **Consecuencias y trade-offs:** las fórmulas solo valen para montos positivos y para el 50 % exacto; si la regulación cambia el porcentaje o introduce decimales, hay que pasar a `BigDecimal` con `RoundingMode.HALF_UP`.
 - **Dónde se ve:** `dominio/Montos.java`.
 
 ### D-24 Reloj inyectable y fecha controlada
@@ -237,6 +239,7 @@ Inicio: 10:21 · Fin de la Parte 1: 11:32 · Fin: 11:57
 - **Contexto:** las reglas dependen de "hoy en Colombia"; las pruebas deben ser deterministas.
 - **Alternativas consideradas:** `LocalDate.now()` directo (no se puede probar); fecha en un encabezado (abre una puerta para manipular la fecha).
 - **Decisión:** bean `Clock` (America/Bogota) y propiedad `soat.reloj-fijo` para pruebas y demos; el worker usa su propio reloj UTC real para plazos y reintentos.
+- **Por qué:** `Clock` es la forma estándar de Java para controlar el tiempo: las reglas reciben la fecha y las pruebas fijan 2026-11-30 sin trucos; la fecha nunca viene del cliente.
 - **Consecuencias y trade-offs:** riesgo de dejarlo fijo en producción (R-07).
 - **Dónde se ve:** `RelojConfig`, `application-test.yml`.
 
@@ -245,6 +248,7 @@ Inicio: 10:21 · Fin de la Parte 1: 11:32 · Fin: 11:57
 - **Contexto:** simular latencia, errores, límite y pólizas de otras aseguradoras de forma configurable.
 - **Alternativas consideradas:** WireMock standalone con *mappings* (difícil modelar estado, superposición y límite); módulo Maven aparte (más estructura); dentro del servicio con un perfil (compartiría proceso y recursos con lo que se prueba).
 - **Decisión:** `co.vialtra.rvpsim` con su propio `main` y `rvpsim.yml`, lanzado con `-Dloader.main` (layout ZIP); configurable en caliente con `PUT /sim/configuracion`. Incluye 503 **después** de registrar.
+- **Por qué:** necesita estado (pólizas registradas, superposición, ventana del límite) que los *mappings* estáticos no modelan bien; como proceso aparte se comporta como un sistema externo real (red, latencia, reinicios) y no se instala nada más.
 - **Consecuencias y trade-offs:** estado en memoria (se pierde al reiniciar, como se vio en las pruebas manuales); no reemplaza al sandbox real (R-04).
 - **Dónde se ve:** `src/main/java/co/vialtra/rvpsim`, `docker-compose.yml`.
 
@@ -254,6 +258,7 @@ Inicio: 10:21 · Fin de la Parte 1: 11:32 · Fin: 11:57
 - **Alternativas consideradas:** Pact (lo ideal con un proveedor real que verifique; aquí no hay); JSON Schema (otra dependencia, cubre solo el cuerpo); Spring Cloud Contract (pensado para cuando uno es el proveedor).
 - **Decisión:** WireMock graba lo que `ClienteRvp` envía y se comprueban rutas, encabezados, **conjunto exacto de campos**, formatos (13 caracteres, `^VS\d{11}$`, fechas ISO, prima entera) y la clasificación de cada respuesta documentada.
 - **Por qué:** prueba el código real (incluida la serialización) sin red.
+- **Consecuencias y trade-offs:** solo verifica el lado consumidor: si el RVP real difiere de lo documentado (p. ej. el campo `codigo` de los errores, supuesto S-13), la prueba no lo detecta (R-04).
 - **Dónde se ve:** `ContratoRvpTest`.
 
 ### D-27 Pruebas de integración con PostgreSQL embebido (zonky)
@@ -261,6 +266,7 @@ Inicio: 10:21 · Fin de la Parte 1: 11:32 · Fin: 11:57
 - **Contexto:** "un solo comando"; Docker Desktop 29 exige API ≥ 1.44, que versiones conocidas de Testcontainers no soportan.
 - **Alternativas consideradas:** Testcontainers (lo habitual; riesgo de incompatibilidad con Docker 29); H2 en modo PostgreSQL (no soporta SKIP LOCKED/ON CONFLICT igual: probaría otra cosa); exigir `docker compose up` antes (rompe el "un solo comando").
 - **Decisión:** `io.zonky.test:embedded-postgres`: PostgreSQL real como binario, sin Docker.
+- **Por qué:** las pruebas ejercitan el mismo SQL de producción (SKIP LOCKED, ON CONFLICT, índices parciales, FK diferida) y corren con `./mvnw test` en cualquier máquina con JDK 21, tenga o no Docker.
 - **Consecuencias y trade-offs:** descarga ≈ 30 MB la primera vez; la versión de PostgreSQL embebida puede no coincidir exactamente con la de producción.
 - **Dónde se ve:** `BaseIntegracion`.
 
@@ -269,14 +275,17 @@ Inicio: 10:21 · Fin de la Parte 1: 11:32 · Fin: 11:57
 - **Contexto:** medir el endpoint más exigido (cotización, 600/min, p95 300 ms).
 - **Alternativas consideradas:** JMeter/Gatling (más pesados); medir solo la cotización (menos realista).
 - **Decisión:** k6 en Docker con dos escenarios a tasa constante (600 cot/min con hasta 30 VU, como el portal; 120 exp/min) y umbrales p95 que hacen fallar la ejecución.
+- **Por qué:** la tasa constante (no por usuarios) reproduce los 600/min del portal aunque el servicio se ponga lento, y medir ambos endpoints a la vez muestra si la expedición afecta a la cotización; corre en Docker, sin instalar nada.
 - **Consecuencias y trade-offs:** la medición es local y con pocos datos (R-14).
 - **Dónde se ve:** `carga/pico.js`, resultados en README.
 
 ### D-29 Balanceador nginx sin afinidad y sin reintentar POST
 - **Tema:** operación
 - **Contexto:** 3 instancias sin afinidad.
-- **Alternativas consideradas:** afinidad por IP (tapa los problemas de idempotencia en lugar de resolverlos); Traefik.
+- **Alternativas consideradas:** afinidad por IP (tapa los problemas de idempotencia en lugar de resolverlos, y el enunciado dice que no hay afinidad); Traefik (descubre contenedores solo, pero es otra herramienta que configurar); exponer las 3 instancias sin balanceador (no reproduce el escenario del incidente).
 - **Decisión:** nginx round-robin; `proxy_next_upstream` solo para error/timeout de conexión (nginx no reintenta POST por defecto). El reintento lo hace el canal con su Idempotency-Key.
+- **Por qué:** reproduce el escenario real (cualquier instancia recibe cualquier solicitud o reenvío) con una configuración de pocas líneas; si el balanceador reintentara un POST, podría duplicar la operación sin que el canal lo sepa.
+- **Consecuencias y trade-offs:** nginx guarda las IP de los contenedores al arrancar: si se recrea una instancia hay que reiniciarlo (observado; R-13).
 - **Dónde se ve:** `nginx.conf`.
 
 ### D-30 Cliente HTTP del JDK forzado a HTTP/1.1
@@ -284,29 +293,42 @@ Inicio: 10:21 · Fin de la Parte 1: 11:32 · Fin: 11:57
 - **Contexto:** con el cliente del JDK y HTTP/2 por defecto, cada conexión intenta un *upgrade* h2c; contra WireMock falló la renovación del token.
 - **Alternativas consideradas:** Apache HttpClient 5 (dependencia extra); `HttpURLConnection` (falla con 401 en POST en modo *streaming*).
 - **Decisión:** `JdkClientHttpRequestFactory` con `HTTP_1_1`, timeout de conexión de 2 s y de lectura de 10 s (el registro es asíncrono, puede esperar el p99 de 8 s).
+- **Por qué:** viene con el JDK (sin dependencias), Spring lo soporta directamente y con HTTP/1.1 la prueba de contrato pasó; un RVP REST no gana nada con HTTP/2 a ≤ 4 solicitudes/s.
+- **Consecuencias y trade-offs:** en Windows, con `%TEMP%` en ruta corta, el cliente del JDK necesita `-Djdk.net.unixdomain.tmpdir` (documentado en el README); se pierde la multiplexación de HTTP/2, irrelevante a este volumen.
 - **Dónde se ve:** `ClienteRvp`.
 
 ### D-31 Las rechazadas también responden 201 y se guardan
 - **Tema:** diseño
 - **Contexto:** el contrato define 201 con `estado RECHAZADO` y 4.3 pide registrar las rechazadas.
-- **Alternativas consideradas:** 422 para rechazos de negocio (más REST, pero contradice el contrato).
+- **Alternativas consideradas:** 422 para rechazos de negocio (más REST, pero contradice el contrato de 4.2); 200 para RECHAZADO y 201 solo para EXPEDIDO (el canal tendría que distinguir dos códigos de éxito y el contrato fija 201); responder el rechazo sin guardarlo (incumple "las solicitudes rechazadas se registran" de 4.3 y se pierde la trazabilidad).
 - **Decisión:** 201 con `numero=null`, sin vigencia, valores en 0 y `estadoRegistro=NO_APLICA`.
+- **Por qué:** es lo que define el contrato, y guardar la fila deja auditoría de cada solicitud y hace que un reenvío con la misma Idempotency-Key devuelva el mismo rechazo.
+- **Consecuencias y trade-offs:** el canal debe decidir el cobro por el campo `estado`, no por el código HTTP; la tabla `soat` también crece con los rechazos (con la carga, 240 de 246 filas nuevas fueron rechazos).
 - **Dónde se ve:** `SoatServicio.expedir`, prueba `solicitud_rechazada_...`.
 
 ### D-32 Proceso: commits pequeños por capa y pruebas primero en el dominio
 - **Tema:** proceso
-- **Decisión:** reglas + pruebas → API/persistencia → simulador → integración RVP → infraestructura/carga → documentos. Cada commit compila y pasa las pruebas.
+- **Contexto:** 120 minutos; el enunciado revisa la historia de commits y fija la prioridad Parte 1 → Parte 2 → Parte 3.
+- **Alternativas consideradas:** un solo commit al final (la historia no muestra cómo se construyó y no se puede revisar); commits por tiempo o "WIP" (pasos que no compilan, difíciles de revisar y de revertir); ramas por funcionalidad con pull requests (orden útil en equipo, pero sobrecarga para una persona en 2 horas).
+- **Decisión:** commits pequeños en `main` por capa, en este orden: reglas + pruebas → API/persistencia → simulador → integración RVP → infraestructura/carga → documentos. Cada commit compila y pasa las pruebas.
+- **Por qué:** el dominio primero da el mayor valor por minuto (es lo que más se evalúa en la Parte 1) y cada commit es un punto estable al que se puede volver.
+- **Consecuencias y trade-offs:** antes de publicar se reescribió la historia para quitar el enunciado del repositorio y unificar el autor; los mensajes, el contenido y las fechas de autor se conservaron.
 - **Dónde se ve:** `git log`.
 
 ### D-33 Lo que decidí NO hacer
 - **Tema:** otro
-- **Decisión y por qué:**
+- **Contexto:** el tiempo alcanza para las 3 partes obligatorias, no para todo lo deseable; el enunciado dice explícitamente que no se esperan más endpoints, despliegue ni proveedores reales.
+- **Alternativas consideradas:** implementar parte de esto (restaba tiempo a las partes obligatorias y a este registro, que pesa tanto como la solución); omitirlo sin mencionarlo (no se podría defender en la sustentación ni quedaría como deuda visible).
+- **Por qué:** se priorizó lo obligatorio y se dejó explícito lo que falta, con su riesgo en RIESGOS.md (R-01, R-02, R-18) y su plan en "Si tuviera más tiempo".
+- **Consecuencias y trade-offs:** deuda conocida y registrada; cada punto remite a la decisión que lo justifica.
+- **Decisión y por qué de cada punto:**
   - No implementé la anulación (lo pide el enunciado; quedó en GUIA-EXTENSION.md).
   - No usé Spring Security, OAuth2 ni JWT: no se pide integración con proveedores reales (D-19).
   - No agregué broker de mensajes ni Redis: PostgreSQL cubre cola, idempotencia y limitador con el volumen dado (D-08, D-09).
   - No agregué métricas Prometheus ni trazas: Actuator `health` está expuesto; la observabilidad completa queda en "más tiempo".
   - No implementé cotización por lote para flotas: más endpoints de los pedidos.
   - No consulté el RVP antes de expedir (D-07).
+- **Dónde se ve:** RIESGOS.md, GUIA-EXTENSION.md y la sección "Si tuviera más tiempo" de este documento.
 
 ## Qué probé, qué no y por qué
 

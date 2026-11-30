@@ -76,10 +76,10 @@ CREATE TABLE consecutivo_soat (
     ultimo  BIGINT   NOT NULL
 );
 
--- Ventana del limitador global de llamadas al RVP (4/s para toda Vialtra, todas las instancias)
+-- Limitador global de llamadas al RVP (4/s para toda Vialtra, todas las instancias): espaciado mínimo entre
+-- permisos medido con el reloj de la base de datos (un solo reloj para las 3 instancias)
 CREATE TABLE rvp_limite (
-    id       SMALLINT    PRIMARY KEY,
-    segundo  TIMESTAMPTZ NOT NULL,
-    usadas   INT         NOT NULL
+    id              SMALLINT    PRIMARY KEY,
+    ultimo_permiso  TIMESTAMPTZ NOT NULL
 );
-INSERT INTO rvp_limite (id, segundo, usadas) VALUES (1, 'epoch', 0);
+INSERT INTO rvp_limite (id, ultimo_permiso) VALUES (1, 'epoch');

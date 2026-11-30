@@ -120,7 +120,7 @@ public class SoatRepositorio {
                             ORDER BY registro_proximo_intento
                             LIMIT :lote
                             FOR UPDATE SKIP LOCKED)
-                        RETURNING """ + COLUMNAS)
+                        RETURNING\s""" + COLUMNAS)
                 .param("arriendo", arriendo.toSeconds())
                 .param("lote", lote)
                 .query(MAPPER)
